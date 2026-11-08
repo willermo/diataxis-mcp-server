@@ -64,6 +64,15 @@ npm run build
 npm test
 ```
 
+Maintainers also run the full check, `scripts/full-check.sh`, on the commit under review and before merging. It needs a clean, committed tree and installed dependencies (see `AGENTS.md`, "Tests and checks").
+
+## Branches and pull requests
+
+* `main` holds the released versions and is the default branch on GitHub.
+* `dev` is the integration branch: create your branch from `dev` and open the pull request against `dev`.
+* A pull request opened against `main` is retargeted to `dev` by a maintainer.
+* Maintainers promote `dev` to `main` when they decide a release.
+
 ## Repository structure
 
 Important directories:
@@ -180,6 +189,7 @@ When adding Diátaxis-derived content:
 Before opening a pull request, confirm:
 
 * [ ] The change is focused and clearly described.
+* [ ] The pull request targets `dev`.
 * [ ] `npm run build` passes.
 * [ ] `npm test` passes.
 * [ ] New heuristics have tests.

@@ -8,3 +8,7 @@ coverage/
 *.log
 *.pdf
 CLAUDE.local.md
+.agents/rules/90-local.md
+
+# Run documents, handovers, probes and full-check evidence (never commit)
+temp/

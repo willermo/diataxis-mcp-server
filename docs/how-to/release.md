@@ -9,7 +9,7 @@ Use it when preparing an experimental `0.x` release.
 - `main` is protected.
 - CI is green.
 - The working tree is clean.
-- The release commit is already merged to `main`.
+- The release commit is on `dev`, and `main` has been fast-forwarded to it: both branches point to the same commit.
 - You have npm publish permissions for the package.
 
 ## Check the package locally
