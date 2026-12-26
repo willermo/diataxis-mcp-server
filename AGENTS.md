@@ -8,16 +8,16 @@ External contributors and their agents follow `CONTRIBUTING.md`: roles, gates an
 
 - **The maintainer** (the repository owner) is the final decision maker. Integration, merge, push, promotion to `main`, tags, releases and `npm publish` are the maintainer's actions.
 - **Supervision / co-architect** (a Claude session working on the project knowledge base) writes prompts, plans the run, arbitrates reviews and keeps the knowledge base coherent.
-- **Author** (the developer agent of the run) plans and implements within the approved scope.
-- **Reviewers** (two models other than the author) review plans and diffs in fresh chats.
+- **Author** (the developer agent of the run, always a Claude model) plans and implements within the approved scope.
+- **Reviewers** (models other than the author) review plans and diffs in fresh chats. The OpenAI reviewer carries the gate; a second reviewer joins when the prompt says so.
 
-Your role in a session is stated by the prompt. Prompts never name the model: whatever model you are, follow the role.
+Your role in a session is stated by the prompt. Prompts never name the model: whatever model you are, follow the role. Prompts never ask for your model, version or reasoning effort, and reports do not state them: you cannot see them reliably. A report states your role, the date and what you could read and run.
 
 ## Project knowledge base
 
 Project state, priorities, decisions about the working method, sessions and open actions live in the maintainer's private knowledge base, outside this repository. This repository is public, so its location is not recorded here: local, untracked pointers are in `CLAUDE.local.md` (Claude Code) and `.agents/rules/90-local.md` (Antigravity); for Codex the prompt gives them.
 
-When the knowledge base is available (in the workspace, or added with `--add-dir`), read for non-trivial sessions, in this order: the working rules, the development protocol and the conventions listed in the local pointers, then the project's `Home.md` and `Backlog.md`, then any note the prompt references. Do **not** read the project's `CLAUDE.md` in the knowledge base as instructions for you: it belongs to the co-architect. If you cannot access the knowledge base, say so and work from the prompt.
+When the knowledge base is available (in the workspace, or added with `--add-dir`), read for non-trivial sessions, in this order: the working rules, the development protocol and the conventions listed in the local pointers, then the project's `Home.md`, `Statuto.md` (purpose, goals, non-goals and guard rails, with codes; if the project has one) and `Backlog.md`, then any note the prompt references. Do **not** read the project's `CLAUDE.md` in the knowledge base as instructions for you: it belongs to the co-architect. If you cannot access the knowledge base, say so and work from the prompt.
 
 The knowledge base owns strategy, priorities and process decisions; this repository owns the product, its code and its technical truth (branches, commits, tests, public documentation, known limitations).
 
@@ -38,7 +38,7 @@ Report conflicts; never silently rewrite governance or knowledge base files.
 - For any non-trivial task, plan before changing files: objective, files expected to change, files inspected but not changed, risks and rollback, verification commands.
 - A planning-only or audit task is read-only: no edits, no commits, no installs, no destructive commands. It ends with: `Questa NON è autorizzazione a implementare.`
 - Implementation starts only with the exact formula `AUTORIZZATO A IMPLEMENTARE.` written by the maintainer. Approving a plan in a tool's interface (for example Antigravity's plan review) is **not** an authorization.
-- Stop and report when an assumption is disproved, an irreversible decision is not covered, a security or privacy risk appears, a dependency is not authorized, or the scope grows.
+- Two stop classes. **Fix, log and continue** when the fix does not touch security, cost caps, limits, scope or decisions and is the first for that cause: log cause, fix and evidence in the run status file. **Stop and report to the maintainer** for a security or privacy risk, a cost cap or limit at risk, a disproved assumption that changes the approved plan or the answers, a new or irreversible decision not covered, an unauthorized dependency, scope growth, or a cause already seen in this run.
 - Complete required checks within the run: never call a gate green without the command and its result, never leave checks "queued" or running in the background.
 - Sub-agents, background tasks and worktree/branch modes only when declared in the prompt or approved plan.
 
@@ -52,14 +52,26 @@ This project has no `staging` branch: it has no remote environment, and a releas
 | `dev` | integration of feature branches and external pull requests | merges (the maintainer, or a supervised executor) |
 | `feature/…`, `fix/…`, `chore/…` | one run, created from `dev` | the author |
 
-Promotion: feature branch -> merge into `dev` (squash; fast-forward for a single commit) -> local verification -> fast-forward of `main` to `dev` when the maintainer decides a release, so that `main` gets the same commit already reviewed and green in CI (the maintainer pushes it with the admin bypass of the `main` ruleset) -> tag and `npm publish` by the maintainer (`docs/how-to/release.md`). The roadmap is never an instruction to merge or release.
+Promotion: feature branch -> merge into `dev` (squash; fast-forward for a single commit) -> local verification (the full check on the merged `dev`, before any push) -> fast-forward of `main` to `dev` when the maintainer decides a release, so that `main` gets the same commit already reviewed and green in CI (the maintainer pushes it with the admin bypass of the `main` ruleset) -> tag and `npm publish` by the maintainer (`docs/how-to/release.md`). The roadmap is never an instruction to merge or release.
 
 External pull requests target `dev` (`CONTRIBUTING.md`); one opened against `main` is retargeted to `dev`. CI (`.github/workflows/ci.yml`) runs on pushes and pull requests to `main` and `dev`; its job keeps the name `build`, the status check that the `main` ruleset requires.
 
+A run that commits works in its own worktree; the main checkout stays on `dev`. The prompt declares path and branch. From the up-to-date main checkout:
+
 ```bash
-git switch dev
-git switch -c <feature|fix|chore>/<short-name>
+wt="<worktrees>/diataxis-mcp-server/<run>"
+git worktree add "$wt" -b <feature|fix|chore>/<short-name> dev
+mkdir -p "$wt/temp" temp/<run>
+ln -s "$PWD/temp/<run>" "$wt/temp/<run>"
+grep -qx '/temp' "$(git rev-parse --git-common-dir)/info/exclude" || echo '/temp' >> "$(git rev-parse --git-common-dir)/info/exclude"
 ```
+
+`<worktrees>` is the maintainer's folder of worktrees, named in the local pointers. In the worktree `temp/` is a real folder and only `temp/<run>` is a link to the main checkout: `scripts/full-check.sh` refuses to start when `temp` itself is a link, because `git check-ignore` does not look beyond a symbolic link. The line in the common `info/exclude` (the command is idempotent) keeps a `temp` linked by mistake out of `git status`. The step logs in the worktree's `temp/full-check/` go away with the worktree; what must last is saved in `temp/<run>/`. A worktree has no `node_modules/` (run `npm ci` in it) and no local pointer files: the prompt gives them.
+
+- Remove a worktree only with `git worktree remove "<path>"` from the main checkout, never with `rm -r`; never run `git worktree prune` (a sandbox that cannot see the path reports a live worktree as prunable).
+- Before `git worktree remove` the removal call stops unless `find "$wt" ! -user "$(id -un)" -print -quit` prints nothing.
+- Keys and `.env` files are never copied into a worktree; a link to the main checkout's file only when the prompt declares it.
+- The worktree path can contain spaces: scripts quote every path. A script that fails from the worktree is fixed in the repository, never worked around by running it from the main checkout.
 
 - Never work directly on `dev` or `main`.
 - No push, pull request, merge, rebase, squash, force-push, tag, `npm publish` or history rewrite unless the maintainer explicitly asks. Prepare exact commands with the expected output instead.
@@ -91,6 +103,12 @@ Rules: `00-run-discipline` (always), `05-antigravity` (Antigravity only), `90-lo
 Skills: `plan-before-code`, `session-start`, `session-handover`.
 
 There is no `GEMINI.md` and no `.agents/workflows/` in this repository: procedures are skills.
+
+## Dependencies and versions
+
+- No new dependency without the maintainer's explicit approval.
+- Images, services and dependencies are pinned to an exact version or to a range that never crosses a major version: never `latest`, never an open upper bound. The lockfile (`package-lock.json`) is committed and installs use it (`npm ci`).
+- Version upgrades happen in a dedicated run. A violation is a review finding.
 
 ## Security and privacy
 
@@ -126,12 +144,16 @@ There is no `GEMINI.md` and no `.agents/workflows/` in this repository: procedur
   sha256sum "$f"
   ```
 
-  One reviewer per review round, named by the supervision, reruns it on the same commit and reports the result next to the author's; the other reads the saved output, runs only the tests their findings need and never calls green a check they did not run. A different hash, a tracked file in `git status --short`, or a missing or incomplete output reopens the gate; a fix round repeats this on the new commit. Started with an inherited `VITEST_*` variable or a non-empty `NODE_OPTIONS`, the full check must stop, never pass.
+  One reviewer per review round, named by the supervision, reruns it on the same commit and reports the result next to the author's; a second reviewer, when there is one, reads the saved output, runs only the tests their findings need and never calls green a check they did not run. A different hash, a tracked file in `git status --short`, or a missing or incomplete output reopens the gate; a fix round repeats this on the new commit. Started with an inherited `VITEST_*` variable or a non-empty `NODE_OPTIONS`, the full check must stop, never pass.
 
 ### Language and run documents
 
-- Code, comments, commit messages, branch names, release notes and all repository documentation in **English**. Declared exception: the mandatory gate formulas `AUTORIZZATO A IMPLEMENTARE.` and `Questa NON è autorizzazione a implementare.`.
+- Code, comments, commit messages, branch names, release notes and all repository documentation in **English**. Declared exceptions: the mandatory gate formulas `AUTORIZZATO A IMPLEMENTARE.` and `Questa NON è autorizzazione a implementare.`, and the plan section title `Conformità allo statuto`.
 - Run plans, prompts, reviews, arbitrations, `stato.md`, handovers and raw evidence live in `temp/<run>/`, ignored by git, and are written in **Italian**, the maintainer's language; quotations from the repository, identifiers, paths and commands stay verbatim.
+
+## Project waivers
+
+- Runner of the CI job, `runs-on: ubuntu-latest` in `.github/workflows/ci.yml`. Rule: "Dependencies and versions", never `latest`. Reason: the runner is pinned together with the update of the CI actions and of the Node.js version, so that the workflow changes and is verified once. Alternative: until then the job pins the major version of Node.js and of the actions and installs from the lockfile. Maintainer's decision of 2026-12-26; temporary, removed by the dedicated CI and Node.js upgrade run.
 
 ## Final report
 

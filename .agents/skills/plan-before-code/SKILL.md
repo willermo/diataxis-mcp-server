@@ -14,6 +14,7 @@ description: Use before changing files in any non-trivial task, and whenever the
 7. **Verification** — exact commands and manual checks, with the expected result of each.
 8. **Risks and rollback**.
 9. **Decisions needed** from the maintainer before implementation.
+10. **Conformità allo statuto** — if the project has a `Statuto.md` in the knowledge base: the items the plan touches, by code (G, N, R, S), and for each whether the plan respects it, removes it or postpones it. A deviation is a stop for the maintainer, not a choice of the author.
 
 Close the plan with this exact line:
 
